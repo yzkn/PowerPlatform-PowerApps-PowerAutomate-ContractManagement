@@ -1,0 +1,340 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_shareddataverse_kosuge"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_sharedoffice365_kosuge"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "Kosuge 管理者のメール (ya_kosuge_adminmail)": {
+          "defaultValue": "なし",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ya_kosuge_adminmail",
+            "description": "フローが失敗したときの通知の宛先。担当者も所有者も見つからない契約の通知にも使う。「なし」にすると通知しない"
+          }
+        },
+        "Kosuge 期限を通知する日数 (ya_kosuge_noticedays)": {
+          "defaultValue": "30,7",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ya_kosuge_noticedays",
+            "description": "解約の通知期限と満了日の、何日前に通知するか。コンマ (,) で区切る"
+          }
+        }
+      },
+      "triggers": {
+        "毎日 8 時": {
+          "type": "Recurrence",
+          "recurrence": {
+            "frequency": "Day",
+            "interval": 1,
+            "schedule": {
+              "hours": [
+                "8"
+              ],
+              "minutes": [
+                "0"
+              ]
+            },
+            "timeZone": "Tokyo Standard Time"
+          }
+        }
+      },
+      "actions": {
+        "契約の期限の通知の処理": {
+          "runAfter": {},
+          "type": "Scope",
+          "actions": {
+            "今日": {
+              "runAfter": {},
+              "type": "Compose",
+              "inputs": "@formatDateTime(convertTimeZone(utcNow(), 'UTC', 'Tokyo Standard Time'), 'yyyy-MM-dd')"
+            },
+            "通知する日数": {
+              "runAfter": {
+                "今日": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@split(replace(parameters('Kosuge 期限を通知する日数 (ya_kosuge_noticedays)'), ' ', ''), ',')",
+                "select": "@int(item())"
+              }
+            },
+            "通知する最後の日": {
+              "runAfter": {
+                "通知する日数": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@addDays(outputs('今日'), max(body('通知する日数')), 'yyyy-MM-dd')"
+            },
+            "期限が近い契約": {
+              "runAfter": {
+                "通知する最後の日": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "ya_contracts",
+                  "$select": "ya_id,ya_noticedeadline,ya_expiration,ya_autorenew,ya_lastnotice,_ya_employeeinvolved_value,_owninguser_value",
+                  "$filter": "statecode eq 0 and (ya_contractstatus eq null or ya_contractstatus ne 100000000) and ((ya_noticedeadline ge @{outputs('今日')} and ya_noticedeadline le @{outputs('通知する最後の日')}) or (ya_expiration ge @{convertToUtc(concat(outputs('今日'), 'T00:00:00'), 'Tokyo Standard Time', 'yyyy-MM-ddTHH:mm:ssZ')} and ya_expiration lt @{convertToUtc(concat(addDays(outputs('通知する最後の日'), 1, 'yyyy-MM-dd'), 'T00:00:00'), 'Tokyo Standard Time', 'yyyy-MM-ddTHH:mm:ssZ')}))"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runtimeConfiguration": {
+                "paginationPolicy": {
+                  "minimumItemCount": 5000
+                }
+              },
+              "description": "ContractStatus が In Development の契約と、非アクティブな契約は除く"
+            },
+            "契約ごとに": {
+              "runAfter": {
+                "期限が近い契約": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Foreach",
+              "foreach": "@outputs('期限が近い契約')?['body/value']",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "通知する期限": {
+                  "runAfter": {},
+                  "type": "Compose",
+                  "inputs": "@if(and(greaterOrEquals(coalesce(items('契約ごとに')?['ya_noticedeadline'], ''), outputs('今日')), lessOrEquals(coalesce(items('契約ごとに')?['ya_noticedeadline'], ''), outputs('通知する最後の日'))), json(concat('{\"name\":\"解約の通知期限\",\"date\":\"', coalesce(items('契約ごとに')?['ya_noticedeadline'], ''), '\"}')), json(concat('{\"name\":\"満了日\",\"date\":\"', if(empty(items('契約ごとに')?['ya_expiration']), '', convertFromUtc(items('契約ごとに')?['ya_expiration'], 'Tokyo Standard Time', 'yyyy-MM-dd')), '\"}')))",
+                  "description": "解約の通知期限を先に知らせ、過ぎた後は満了日を知らせる"
+                },
+                "残りの日数": {
+                  "runAfter": {
+                    "通知する期限": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Compose",
+                  "inputs": "@div(sub(ticks(outputs('通知する期限')?['date']), ticks(outputs('今日'))), 864000000000)"
+                },
+                "当てはまる日数": {
+                  "runAfter": {
+                    "残りの日数": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@body('通知する日数')",
+                    "where": "@greaterOrEquals(item(), outputs('残りの日数'))"
+                  }
+                },
+                "通知の記録": {
+                  "runAfter": {
+                    "当てはまる日数": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Compose",
+                  "inputs": "@concat(outputs('通知する期限')?['date'], '/', string(min(body('当てはまる日数'))))"
+                },
+                "まだ通知していないとき": {
+                  "runAfter": {
+                    "通知の記録": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "If",
+                  "expression": {
+                    "not": {
+                      "equals": [
+                        "@outputs('通知の記録')",
+                        "@items('契約ごとに')?['ya_lastnotice']"
+                      ]
+                    }
+                  },
+                  "actions": {
+                    "担当者と所有者": {
+                      "runAfter": {},
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "ListRecords",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "systemusers",
+                          "$select": "systemuserid,internalemailaddress",
+                          "$filter": "isdisabled eq false and internalemailaddress ne null and (systemuserid eq @{coalesce(items('契約ごとに')?['_ya_employeeinvolved_value'], '00000000-0000-0000-0000-000000000000')} or systemuserid eq @{coalesce(items('契約ごとに')?['_owninguser_value'], '00000000-0000-0000-0000-000000000000')})"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    },
+                    "担当者の行": {
+                      "runAfter": {
+                        "担当者と所有者": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "Query",
+                      "inputs": {
+                        "from": "@outputs('担当者と所有者')?['body/value']",
+                        "where": "@equals(item()?['systemuserid'], items('契約ごとに')?['_ya_employeeinvolved_value'])"
+                      }
+                    },
+                    "期限を知らせる": {
+                      "runAfter": {
+                        "担当者の行": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_office365",
+                          "operationId": "SendEmailV2",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                        },
+                        "parameters": {
+                          "emailMessage/To": "@coalesce(first(body('担当者の行'))?['internalemailaddress'], first(outputs('担当者と所有者')?['body/value'])?['internalemailaddress'], if(contains(parameters('Kosuge 管理者のメール (ya_kosuge_adminmail)'), '@'), parameters('Kosuge 管理者のメール (ya_kosuge_adminmail)'), ''))",
+                          "emailMessage/Subject": "[契約] @{outputs('通知する期限')?['name']}まで、あと @{outputs('残りの日数')} 日です (@{items('契約ごとに')?['ya_id']})",
+                          "emailMessage/Body": "<p>契約の@{outputs('通知する期限')?['name']}まで、あと @{outputs('残りの日数')} 日です。@{if(equals(items('契約ごとに')?['ya_autorenew'], true), if(equals(outputs('通知する期限')?['name'], '解約の通知期限'), '期限までに解約を通知しない場合、契約は自動更新されます。', 'この契約は自動更新されます。'), '')}</p><p>契約の ID: @{items('契約ごとに')?['ya_id']}<br>解約の通知期限: @{if(empty(coalesce(items('契約ごとに')?['ya_noticedeadline'], '')), 'なし', replace(coalesce(items('契約ごとに')?['ya_noticedeadline'], ''), '-', '/'))}<br>満了日: @{if(empty(if(empty(items('契約ごとに')?['ya_expiration']), '', convertFromUtc(items('契約ごとに')?['ya_expiration'], 'Tokyo Standard Time', 'yyyy-MM-dd'))), 'なし', replace(if(empty(items('契約ごとに')?['ya_expiration']), '', convertFromUtc(items('契約ごとに')?['ya_expiration'], 'Tokyo Standard Time', 'yyyy-MM-dd')), '-', '/'))}</p><p><a href=\"https://@{uriHost(items('契約ごとに')?['@odata.id'])}/main.aspx?pagetype=entityrecord&etn=ya_contract&id=@{items('契約ごとに')?['ya_contractid']}\">契約を開く</a></p>"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "description": "宛先が見つからないと失敗し、フローが失敗で終わる"
+                    },
+                    "通知したことを記録する": {
+                      "runAfter": {
+                        "期限を知らせる": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateOnlyRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "ya_contracts",
+                          "recordId": "@items('契約ごとに')?['ya_contractid']",
+                          "item/ya_lastnotice": "@outputs('通知の記録')"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "失敗したときの処理": {
+          "runAfter": {
+            "契約の期限の通知の処理": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "管理者のメールがあるとき": {
+              "runAfter": {},
+              "type": "If",
+              "expression": {
+                "contains": [
+                  "@parameters('Kosuge 管理者のメール (ya_kosuge_adminmail)')",
+                  "@@"
+                ]
+              },
+              "actions": {
+                "管理者に通知する": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@parameters('Kosuge 管理者のメール (ya_kosuge_adminmail)')",
+                      "emailMessage/Subject": "[Kosuge] 契約の期限の通知に失敗しました",
+                      "emailMessage/Body": "<p>フロー「契約の期限の通知」の実行に失敗しました。</p><p><a href=\"https://make.powerautomate.com/environments/@{workflow()?['tags']?['environmentName']}/flows/@{workflow()?['name']}/runs/@{workflow()?['run']?['name']}\">実行の詳細</a></p>"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
+            "失敗で終了する": {
+              "runAfter": {
+                "管理者のメールがあるとき": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut",
+                  "Skipped"
+                ]
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "message": "契約の期限の通知に失敗しました"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

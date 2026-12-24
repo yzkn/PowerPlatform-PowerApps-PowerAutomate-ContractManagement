@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<EntityRelationships xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <EntityRelationship Name="business_unit_ya_contract" />
+  <EntityRelationship Name="FileAttachment_ya_Contract_ya_ContractFile" />
+  <EntityRelationship Name="lk_ya_contract_createdby" />
+  <EntityRelationship Name="lk_ya_contract_modifiedby" />
+  <EntityRelationship Name="owner_ya_contract" />
+  <EntityRelationship Name="team_ya_contract" />
+  <EntityRelationship Name="user_ya_contract" />
+  <EntityRelationship Name="ya_Contract_EmployeeInvolved_SystemUser" />
+  <EntityRelationship Name="ya_contract_ya_counterparty_ya_counterparty" />
+  <EntityRelationship Name="ya_contract_ya_parentcontract_ya_contract" />
+</EntityRelationships>

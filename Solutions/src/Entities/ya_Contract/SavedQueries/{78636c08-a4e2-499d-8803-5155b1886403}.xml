@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{78636c08-a4e2-499d-8803-5155b1886403}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ya_id" select="1" icon="1" preview="1">
+        <row name="result" id="ya_contractid">
+          <cell name="ya_id" width="300" />
+          <cell name="ya_category" width="100" />
+          <cell name="ya_signing" width="100" />
+          <cell name="ya_effective" width="100" />
+          <cell name="ya_expiration" width="100" />
+          <cell name="ya_peopleinvolved" width="120" />
+          <cell name="ya_employeeinvolved" width="139" />
+            <cell name="ya_counterparty" width="160" />
+            <cell name="ya_confidentiality" width="100" />
+            <cell name="ya_noticedeadline" width="130" />
+            <cell name="ya_autorenew" width="100" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" mapping="logical">
+        <entity name="ya_contract">
+          <attribute name="ya_counterparty" /><attribute name="ya_confidentiality" /><attribute name="ya_noticedeadline" /><attribute name="ya_autorenew" /><attribute name="ya_contractid" />
+          <attribute name="ya_id" />
+          <order attribute="ya_id" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+          <attribute name="ya_category" />
+          <attribute name="ya_signing" />
+          <attribute name="ya_effective" />
+          <attribute name="ya_expiration" />
+          <attribute name="ya_peopleinvolved" />
+          <attribute name="ya_employeeinvolved" />
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="アクティブなContracts" languagecode="1041" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

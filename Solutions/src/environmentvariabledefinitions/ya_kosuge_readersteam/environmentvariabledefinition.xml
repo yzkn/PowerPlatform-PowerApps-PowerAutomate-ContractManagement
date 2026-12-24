@@ -1,0 +1,14 @@
+<environmentvariabledefinition schemaname="ya_kosuge_readersteam">
+  <defaultvalue>契約の閲覧者</defaultvalue>
+  <description default="秘密の区分が「一般」の契約を閲覧できるチームの名前">
+    <label description="秘密の区分が「一般」の契約を閲覧できるチームの名前" languagecode="1041" />
+  </description>
+  <displayname default="Kosuge 閲覧者のチーム">
+    <label description="Kosuge 閲覧者のチーム" languagecode="1041" />
+  </displayname>
+  <introducedversion>1.1.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

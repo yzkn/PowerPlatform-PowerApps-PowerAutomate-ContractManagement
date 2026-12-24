@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Role id="{d718d8c2-60d1-5f62-bd31-cfe26b2b9bff}" name="契約 閲覧者" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <IsCustomizable>1</IsCustomizable>
+  <IsAutoAssigned>0</IsAutoAssigned>
+  <RolePrivileges>
+    <RolePrivilege name="prvReadya_Contract" level="Basic" />
+    <RolePrivilege name="prvReadya_counterparty" level="Global" />
+  </RolePrivileges>
+</Role>

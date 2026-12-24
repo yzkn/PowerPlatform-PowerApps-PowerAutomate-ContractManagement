@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Role id="{e46d46d4-12de-5440-9e2f-66c233592176}" name="契約 管理者" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <IsCustomizable>1</IsCustomizable>
+  <IsAutoAssigned>0</IsAutoAssigned>
+  <RolePrivileges>
+    <RolePrivilege name="prvAppendToya_Contract" level="Global" />
+    <RolePrivilege name="prvAppendToya_counterparty" level="Global" />
+    <RolePrivilege name="prvAppendya_Contract" level="Global" />
+    <RolePrivilege name="prvAppendya_counterparty" level="Global" />
+    <RolePrivilege name="prvAssignya_Contract" level="Global" />
+    <RolePrivilege name="prvCreateya_Contract" level="Global" />
+    <RolePrivilege name="prvCreateya_counterparty" level="Global" />
+    <RolePrivilege name="prvDeleteya_Contract" level="Global" />
+    <RolePrivilege name="prvDeleteya_counterparty" level="Global" />
+    <RolePrivilege name="prvReadya_Contract" level="Global" />
+    <RolePrivilege name="prvReadya_counterparty" level="Global" />
+    <RolePrivilege name="prvShareya_Contract" level="Global" />
+    <RolePrivilege name="prvWriteya_Contract" level="Global" />
+    <RolePrivilege name="prvWriteya_counterparty" level="Global" />
+  </RolePrivileges>
+</Role>
