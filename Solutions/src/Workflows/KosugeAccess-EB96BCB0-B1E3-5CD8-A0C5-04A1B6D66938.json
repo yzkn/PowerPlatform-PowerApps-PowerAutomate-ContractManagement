@@ -1,0 +1,379 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_shareddataverse_kosuge"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_sharedoffice365_kosuge"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "Kosuge 管理者のメール (ya_kosuge_adminmail)": {
+          "defaultValue": "なし",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ya_kosuge_adminmail",
+            "description": "フローが失敗したときの通知の宛先。担当者も所有者も見つからない契約の通知にも使う。「なし」にすると通知しない"
+          }
+        },
+        "Kosuge 閲覧者のチーム (ya_kosuge_readersteam)": {
+          "defaultValue": "契約の閲覧者",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ya_kosuge_readersteam",
+            "description": "秘密の区分が「一般」の契約を閲覧できるチームの名前"
+          }
+        }
+      },
+      "triggers": {
+        "契約の区分か担当者が変わったとき": {
+          "type": "OpenApiConnectionWebhook",
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 1
+            }
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "SubscribeWebhookTrigger",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "subscriptionRequest/message": 4,
+              "subscriptionRequest/entityname": "ya_contract",
+              "subscriptionRequest/scope": 4,
+              "subscriptionRequest/filteringattributes": "ya_confidentiality,ya_employeeinvolved"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "契約の閲覧範囲の設定の処理": {
+          "runAfter": {},
+          "type": "Scope",
+          "actions": {
+            "契約": {
+              "runAfter": {},
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "GetItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "ya_contracts",
+                  "recordId": "@triggerOutputs()?['body/ya_contractid']",
+                  "$select": "ya_confidentiality,_ya_employeeinvolved_value,ya_sharedwith"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "閲覧者のチーム": {
+              "runAfter": {
+                "契約": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "teams",
+                  "$select": "teamid",
+                  "$filter": "name eq '@{replace(parameters('Kosuge 閲覧者のチーム (ya_kosuge_readersteam)'), '''', '''''')}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "一般の契約のとき": {
+              "runAfter": {
+                "閲覧者のチーム": [
+                  "Succeeded"
+                ]
+              },
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@outputs('契約')?['body/ya_confidentiality']",
+                  100000000
+                ]
+              },
+              "actions": {
+                "チームに閲覧を許可する": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "PerformUnboundAction",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "actionName": "GrantAccess",
+                      "item/Target": "ya_contracts(@{triggerOutputs()?['body/ya_contractid']})",
+                      "item/PrincipalAccess": {
+                        "AccessMask": "ReadAccess",
+                        "Principal": {
+                          "@{string('@odata.type')}": "Microsoft.Dynamics.CRM.team",
+                          "teamid": "@{first(outputs('閲覧者のチーム')?['body/value'])?['teamid']}"
+                        }
+                      }
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "チームがあるとき": {
+                    "runAfter": {},
+                    "type": "If",
+                    "expression": {
+                      "not": {
+                        "equals": [
+                          "@empty(first(outputs('閲覧者のチーム')?['body/value'])?['teamid'])",
+                          true
+                        ]
+                      }
+                    },
+                    "actions": {
+                      "チームの閲覧の許可を取り消す": {
+                        "runAfter": {},
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connectionName": "shared_commondataserviceforapps",
+                            "operationId": "PerformUnboundAction",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                          },
+                          "parameters": {
+                            "actionName": "RevokeAccess",
+                            "item/Target": "ya_contracts(@{triggerOutputs()?['body/ya_contractid']})",
+                            "item/Revokee": "teams(@{first(outputs('閲覧者のチーム')?['body/value'])?['teamid']})"
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        }
+                      }
+                    },
+                    "else": {
+                      "actions": {}
+                    }
+                  }
+                }
+              }
+            },
+            "担当者が変わったとき": {
+              "runAfter": {
+                "一般の契約のとき": [
+                  "Succeeded"
+                ]
+              },
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "not": {
+                      "equals": [
+                        "@empty(outputs('契約')?['body/ya_sharedwith'])",
+                        true
+                      ]
+                    }
+                  },
+                  {
+                    "not": {
+                      "equals": [
+                        "@outputs('契約')?['body/ya_sharedwith']",
+                        "@outputs('契約')?['body/_ya_employeeinvolved_value']"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "actions": {
+                "前の担当者の閲覧の許可を取り消す": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "PerformUnboundAction",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "actionName": "RevokeAccess",
+                      "item/Target": "ya_contracts(@{triggerOutputs()?['body/ya_contractid']})",
+                      "item/Revokee": "systemusers(@{outputs('契約')?['body/ya_sharedwith']})"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
+            "担当者がいるとき": {
+              "runAfter": {
+                "担当者が変わったとき": [
+                  "Succeeded"
+                ]
+              },
+              "type": "If",
+              "expression": {
+                "not": {
+                  "equals": [
+                    "@empty(outputs('契約')?['body/_ya_employeeinvolved_value'])",
+                    true
+                  ]
+                }
+              },
+              "actions": {
+                "担当者に閲覧を許可する": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "PerformUnboundAction",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "actionName": "GrantAccess",
+                      "item/Target": "ya_contracts(@{triggerOutputs()?['body/ya_contractid']})",
+                      "item/PrincipalAccess": {
+                        "AccessMask": "ReadAccess",
+                        "Principal": {
+                          "@{string('@odata.type')}": "Microsoft.Dynamics.CRM.systemuser",
+                          "systemuserid": "@{outputs('契約')?['body/_ya_employeeinvolved_value']}"
+                        }
+                      }
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
+            "共有した担当者を記録する": {
+              "runAfter": {
+                "担当者がいるとき": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateOnlyRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "ya_contracts",
+                  "recordId": "@triggerOutputs()?['body/ya_contractid']",
+                  "item/ya_sharedwith": "@{outputs('契約')?['body/_ya_employeeinvolved_value']}"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            }
+          }
+        },
+        "失敗したときの処理": {
+          "runAfter": {
+            "契約の閲覧範囲の設定の処理": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "管理者のメールがあるとき": {
+              "runAfter": {},
+              "type": "If",
+              "expression": {
+                "contains": [
+                  "@parameters('Kosuge 管理者のメール (ya_kosuge_adminmail)')",
+                  "@@"
+                ]
+              },
+              "actions": {
+                "管理者に通知する": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@parameters('Kosuge 管理者のメール (ya_kosuge_adminmail)')",
+                      "emailMessage/Subject": "[Kosuge] 契約の閲覧範囲の設定に失敗しました",
+                      "emailMessage/Body": "<p>フロー「契約の閲覧範囲の設定」の実行に失敗しました。</p><p><a href=\"https://make.powerautomate.com/environments/@{workflow()?['tags']?['environmentName']}/flows/@{workflow()?['name']}/runs/@{workflow()?['run']?['name']}\">実行の詳細</a></p>"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
+            "失敗で終了する": {
+              "runAfter": {
+                "管理者のメールがあるとき": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut",
+                  "Skipped"
+                ]
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "message": "契約の閲覧範囲の設定に失敗しました"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

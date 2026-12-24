@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{eb80ac46-ae6d-504e-86e9-2f85712b276d}</formid>
+    <IntroducedVersion>1.1.0.0</IntroducedVersion>
+    <FormPresentation>1</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs><tab verticallayout="true" id="{07f8e705-9d22-5142-a608-3d364b223f1d}" IsUserDefined="1"><labels><label description="全般" languagecode="1041" /></labels>
+        <columns><column width="100%"><sections><section showlabel="true" showbar="false" IsUserDefined="0" id="{17910940-caff-53f6-a6c2-a83f95929bc2}" name="General"><labels><label description="相手方" languagecode="1041" /></labels>
+        <rows>
+<row><cell id="{37e741b8-2639-5a44-a246-811fc8b7e82e}"><labels><label description="名称" languagecode="1041" /></labels><control id="ya_name" classid="{4273EDBD-AC1D-40D3-9FB2-095C621B552D}" datafieldname="ya_name" /></cell></row>
+<row><cell id="{953836ab-c8e7-5e71-8b41-04bdf08074fd}"><labels><label description="部署" languagecode="1041" /></labels><control id="ya_department" classid="{4273EDBD-AC1D-40D3-9FB2-095C621B552D}" datafieldname="ya_department" /></cell></row>
+<row><cell id="{d47e0e2c-2ae4-52fb-8a4b-f0a39e4b64f0}"><labels><label description="備考" languagecode="1041" /></labels><control id="ya_note" classid="{4273EDBD-AC1D-40D3-9FB2-095C621B552D}" datafieldname="ya_note" /></cell></row>
+</rows></section>
+                <section name="contracts" id="{1eb90ea8-d348-596e-b052-27e51070df91}" IsUserDefined="0" locklevel="0" showlabel="true" showbar="false" columns="1" labelwidth="115">
+                  <labels><label description="契約" languagecode="1041" /></labels>
+                  <rows>
+                    <row>
+                      <cell id="{3d5d45ea-87ac-54af-b296-d3084e130139}" locklevel="0" colspan="1" rowspan="8" showlabel="false">
+                        <labels><label description="契約" languagecode="1041" /></labels>
+                        <control id="Subgrid_contracts" classid="{E7A81278-8635-4D9E-8D4D-59480B391C5B}" indicationOfSubgrid="true">
+                          <parameters>
+                            <ViewId>{78636c08-a4e2-499d-8803-5155b1886403}</ViewId>
+                            <IsUserView>false</IsUserView>
+                            <RelationshipName>ya_contract_ya_counterparty_ya_counterparty</RelationshipName>
+                            <TargetEntityType>ya_contract</TargetEntityType>
+                            <AutoExpand>Fixed</AutoExpand>
+                            <EnableQuickFind>false</EnableQuickFind>
+                            <EnableViewPicker>false</EnableViewPicker>
+                            <EnableJumpBar>false</EnableJumpBar>
+                            <ChartGridMode>Grid</ChartGridMode>
+                            <RecordsPerPage>10</RecordsPerPage>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                  </rows>
+                </section>
+</sections></column></columns></tab></tabs>
+      <DisplayConditions Order="0" FallbackForm="true"><Everyone /></DisplayConditions>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames><LocalizedName description="情報" languagecode="1041" /></LocalizedNames>
+  </systemform>
+</forms>

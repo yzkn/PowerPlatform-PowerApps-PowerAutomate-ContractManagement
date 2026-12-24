@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Role id="{49743f7d-3d54-50ac-bb9d-f928e9935838}" name="契約 編集者" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <IsCustomizable>1</IsCustomizable>
+  <IsAutoAssigned>0</IsAutoAssigned>
+  <RolePrivileges>
+    <RolePrivilege name="prvAppendToya_Contract" level="Basic" />
+    <RolePrivilege name="prvAppendToya_counterparty" level="Global" />
+    <RolePrivilege name="prvAppendya_Contract" level="Basic" />
+    <RolePrivilege name="prvAppendya_counterparty" level="Global" />
+    <RolePrivilege name="prvCreateya_Contract" level="Basic" />
+    <RolePrivilege name="prvCreateya_counterparty" level="Global" />
+    <RolePrivilege name="prvReadya_Contract" level="Basic" />
+    <RolePrivilege name="prvReadya_counterparty" level="Global" />
+    <RolePrivilege name="prvWriteya_Contract" level="Basic" />
+    <RolePrivilege name="prvWriteya_counterparty" level="Global" />
+  </RolePrivileges>
+</Role>
